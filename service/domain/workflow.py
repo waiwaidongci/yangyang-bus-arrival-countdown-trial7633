@@ -1,13 +1,13 @@
 """Transaction entry points for the online business service."""
 from ..codec import payload_hash
 from ..errors import ServiceError
-from . import decisions, gates, intake, observations, preview, releases
+from . import decisions, gates, intake, observations, preview, releases, rotation_plan
 
 PRIMARY = "assign-arrival-display"
 
 
 def configure(db):
-    for module in (releases, intake, gates, decisions, observations, preview):
+    for module in (releases, intake, gates, decisions, observations, preview, rotation_plan):
         module.configure(db)
     db.execute("""
         CREATE TABLE IF NOT EXISTS seed_history (
@@ -78,6 +78,7 @@ ACTIONS = {
     "inspect-draft": intake.inspect,
     "trial-release": preview.assess,
     "review-impact": preview.inspect,
+    "rotation-plan": preview.plan,
     "publish": preview.activate,
     "rollback": releases.rollback,
     "release-history": releases.history,

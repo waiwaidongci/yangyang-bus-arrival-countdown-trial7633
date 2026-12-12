@@ -3,6 +3,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from statistics import fmean
 
+from ..codec import payload_hash
 from ..errors import ServiceError
 from . import Availability, gates, releases
 from .intake import revision
@@ -22,21 +23,35 @@ def configure(db):
             used_size INTEGER NOT NULL,
             terms_hash TEXT NOT NULL,
             result_hash TEXT NOT NULL,
+            mode TEXT NOT NULL DEFAULT 'timetable',
+            board TEXT,
             time TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
             CHECK(0 <= used_size AND used_size <= visible_size AND visible_size <= source_size)
         )
     """)
+    columns = {row["name"] for row in db.execute("PRAGMA table_info(lookup_observations)")}
+    for name, declaration in (("mode", "TEXT NOT NULL DEFAULT 'timetable'"), ("board", "TEXT")):
+        if name not in columns:
+            db.execute(f"ALTER TABLE lookup_observations ADD COLUMN {name} {declaration}")
     db.execute("CREATE INDEX IF NOT EXISTS observation_release ON lookup_observations(generation,sequence)")
     db.execute("CREATE INDEX IF NOT EXISTS observation_query ON lookup_observations(terms_hash,generation,sequence)")
+    db.execute("CREATE INDEX IF NOT EXISTS observation_board ON lookup_observations(board,generation)")
 
 
 def record(db, decision):
     used = len(decision.result["used"])
+    terms = decision.terms
+    rotation = decision.result.get("rotation") or {}
+    # One broadcast per physical board per round: repeats collapse onto this key.
+    anchor = rotation.get("at", terms["at"])
+    board = payload_hash({"cluster": terms["cluster"], "stop": terms["stop"],
+                          "lane": terms["lane"], "round": anchor})
     cursor = db.execute("""
         INSERT INTO lookup_observations(generation,gate_epoch,availability,source_size,
-             visible_size,used_size,terms_hash,result_hash) VALUES (?,?,?,?,?,?,?,?)
+             visible_size,used_size,terms_hash,result_hash,mode,board) VALUES (?,?,?,?,?,?,?,?,?,?)
     """, (decision.generation, decision.gate_epoch, decision.available, decision.source_size,
-          decision.visible_size, used, decision.terms_hash, decision.result_hash))
+          decision.visible_size, used, decision.terms_hash, decision.result_hash,
+          decision.result.get("mode", "timetable"), board))
     return cursor.lastrowid
 
 
@@ -47,6 +62,7 @@ class Summary:
     visible: list = field(default_factory=list)
     used: list = field(default_factory=list)
     epochs: Counter = field(default_factory=Counter)
+    boards: dict = field(default_factory=dict)
 
     def collect(self, row):
         self.statuses[row["availability"]] += 1
@@ -54,15 +70,26 @@ class Summary:
         self.visible.append(row["visible_size"])
         self.used.append(row["used_size"])
         self.epochs[row["gate_epoch"]] += 1
+        if row["board"] is not None:
+            # A physical board under one message state counts once, however many
+            # times it was polled; distinct exclusion epochs are distinct broadcasts.
+            key = (row["generation"], row["gate_epoch"], row["board"])
+            seen = self.boards.get(key)
+            if seen is None or row["sequence"] < seen[0]:
+                self.boards[key] = (row["sequence"], row["mode"])
 
     def to_json(self):
         total = len(self.used)
         ready = self.statuses[Availability.READY]
         average = lambda numbers: round(fmean(numbers), 6) if total else None
+        boards = len(self.boards)
+        countdown = sum(mode == "countdown" for _, mode in self.boards.values())
         return {"total": total, "ready_rate": round(ready / total, 6) if total else None,
                 "statuses": {status.value: self.statuses[status] for status in Availability},
                 "average_source_size": average(self.source), "average_visible_size": average(self.visible),
                 "average_used_size": average(self.used),
+                "boards": boards, "countdown_boards": countdown,
+                "countdown_rate": round(countdown / boards, 6) if boards else None,
                 "gate_epochs": [{"epoch": epoch, "total": self.epochs[epoch]} for epoch in sorted(self.epochs)]}
 
 

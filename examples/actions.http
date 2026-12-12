@@ -302,3 +302,87 @@ Content-Type: application/json
 {
   "review": "impact-review"
 }
+
+###
+
+POST {{base}}/v1/actions/stage-rows
+Content-Type: application/json
+
+{
+  "draft": "evening-rotation",
+  "base_generation": 3,
+  "rows": [
+    {
+      "id": "peak-rotation",
+      "kind": "rotation",
+      "lane": "eta",
+      "clusters": ["hills", "river", "market", "school", "park", "harbor"],
+      "moments": [1000, 1010, 1020, 1030],
+      "transfers": [
+        {"river>harbor": 10, "market>harbor": 20},
+        {"market>river": 20, "market>harbor": 80},
+        {"river>harbor": 20, "river>school": 70},
+        {"hills>park": 90, "market>harbor": 20}
+      ],
+      "pauses": [[], ["hills", "river", "market"], ["school", "park", "harbor"], []]
+    }
+  ]
+}
+
+###
+
+POST {{base}}/v1/actions/trial-release
+Content-Type: application/json
+
+{
+  "draft": "evening-rotation",
+  "expected_generation": 3,
+  "review": "peak-trial",
+  "expected_epoch": 2,
+  "max_impacts": 24,
+  "queries": [
+    {"at": 1000, "cluster": "hills", "lane": "eta", "stop": "hill-top"},
+    {"at": 1010, "cluster": "river", "lane": "eta", "stop": "river-top"},
+    {"at": 1020, "cluster": "school", "lane": "eta", "stop": "school-top"},
+    {"at": 1030, "cluster": "park", "lane": "eta", "stop": "park-top"}
+  ],
+  "rotation": {}
+}
+
+###
+
+POST {{base}}/v1/actions/rotation-plan
+Content-Type: application/json
+
+{
+  "review": "peak-trial"
+}
+
+###
+
+POST {{base}}/v1/actions/publish
+Content-Type: application/json
+
+{
+  "draft": "evening-rotation",
+  "expected_generation": 3,
+  "review": "peak-trial"
+}
+
+###
+
+POST {{base}}/v1/actions/assign-arrival-display
+Content-Type: application/json
+
+{
+  "query": {"at": 1010, "cluster": "river", "lane": "eta", "stop": "river-top"}
+}
+
+###
+
+POST {{base}}/v1/actions/coverage
+Content-Type: application/json
+
+{
+  "window": 200
+}

@@ -22,8 +22,9 @@ POST 使用 `application/json` 和固定 `Content-Length`，最大 256 KiB。成
 | --- | --- |
 | `stage-rows` | `draft`、`rows`、可选 `base_generation` 与 `replace`。用 `{"id":"…","op":"withdraw"}` 撤销已有记录 |
 | `inspect-draft` | `draft`，返回已接纳记录和隔离摘要 |
-| `trial-release` | `draft`、唯一的 `review`、`expected_generation`、`expected_epoch`、`queries` 与 `max_impacts` |
+| `trial-release` | `draft`、唯一的 `review`、`expected_generation`、`expected_epoch`、`queries` 与 `max_impacts`；`rotation` 可选，用于补全或覆盖草稿里的轮播内容 |
 | `review-impact` | `review`，返回变更数、丢失数、准入结论及已提交代际 |
+| `rotation-plan` | `review`，返回试发布编号对应的 `benefit`、`worst_case`、每轮站群和每种暂停组合的安排 |
 | `publish` | `draft`、`expected_generation`，做过试查的草稿必须带通过的 `review` |
 | `rollback` | `expected_generation`、`target_generation` |
 | `exclude` / `restore` | `id`、`reason`、`expected_epoch` |
@@ -40,6 +41,19 @@ POST 使用 `application/json` 和固定 `Content-Length`，最大 256 KiB。成
 草稿使用 SQLite 保存点试发布，随即回退。试查只记录输入与结果的摘要以及变化类型，不进入线上覆盖率统计。
 只要有一条查询从命中变为无结果就拒绝发布。其余变动数不得超过 `max_impacts`，缺省为零。
 草稿内容、业务算法、排除序号或线上版本变化后需要重新试查。令牌绑定草稿并只能用于一次成功提交。
+
+草稿含 `rotation` 记录时，`trial-release` 同时算定晚高峰轮播安排。可在请求里用 `rotation` 对象补全
+字段（如换乘人数与可暂停站群），服务按合并后的内容选安排并把结果记在该 `review` 名下，之后用
+`rotation-plan` 查询。正式发布沿用同一份安排；发布后 `assign-arrival-display` 返回的
+`decision.rotation` 给出本轮 `planned` 站群、实际 `round`、`benefit`、`worst_case` 和因暂停退出的
+站群。
+
+## 覆盖率
+
+`coverage` 的 `overall` 增加 `boards`、`countdown_boards` 和 `countdown_rate`：按实际播出的实体
+站牌去重，同一代际、同一排除序号下重复查同一块牌只计一次，因此重复查牌不会抬高倒计时覆盖率。
+`ready_rate` 仍按查询次数统计，包含时刻表结果；`countdown_rate` 只看倒计时牌占比，供运营单列
+观察。
 
 [HTTP 请求样例](../examples/actions.http)包含完整顺序。
 

@@ -4,14 +4,21 @@ from hashlib import sha256
 from pathlib import Path
 import uuid
 
-from .. import policy
+from .. import policy, rotation
 from ..codec import payload_hash
 from ..errors import ServiceError
 from . import Availability, gates, releases
 from .intake import identifier, revision
 
 
-POLICY_HASH = sha256(Path(policy.__file__).read_bytes()).hexdigest()
+def _policy_digest():
+    digest = sha256()
+    for module in (policy, rotation):
+        digest.update(Path(module.__file__).read_bytes())
+    return digest.hexdigest()
+
+
+POLICY_HASH = _policy_digest()
 
 
 @dataclass(frozen=True, slots=True)
@@ -23,6 +30,7 @@ class Decision:
     source_size: int
     visible_size: int
     terms_hash: str
+    terms: dict
     result: dict
 
     @property
@@ -50,6 +58,21 @@ def configure(db):
     db.execute("CREATE INDEX IF NOT EXISTS decision_version ON decision_receipts(generation,gate_epoch)")
 
 
+def active_rotation(documents, terms):
+    """The rotation plan that covers this lane and lookup time, if any."""
+    candidates = [document for document in documents
+                  if document.get("kind") == "rotation" and document.get("lane") == terms["lane"]]
+    for hour in sorted(candidates, key=lambda document: document["id"], reverse=True):
+        try:
+            plan = rotation.plan(hour)
+        except ValueError:
+            continue
+        if rotation.moment_index(plan, terms["at"]) is None:
+            continue
+        return plan | {"row": hour["id"]}
+    return None
+
+
 def evaluate(db, body):
     terms = body.get("query")
     if not isinstance(terms, dict):
@@ -66,7 +89,8 @@ def evaluate(db, body):
     active = overlay.select(all_rows)
     query_terms = policy.query(terms)
     documents = [releases.payload(row) for row in active.values()]
-    result = policy.decide(documents, query_terms)
+    plan = active_rotation(documents, query_terms)
+    result = policy.decide(documents, query_terms, plan)
     if not isinstance(result, dict) or not isinstance(result.get("used"), list):
         raise RuntimeError("Policy failed to emit an object with a list of consulted rows")
     used = result["used"]
@@ -84,7 +108,7 @@ def evaluate(db, body):
         outcome = Availability.NO_MATCH
     release = releases.metadata(db, current)
     return Decision(current, overlay.epoch, release["manifest"], outcome, len(all_rows),
-                    len(active), payload_hash(terms), result)
+                    len(active), payload_hash(terms), query_terms, result)
 
 
 def issue(db, decision):

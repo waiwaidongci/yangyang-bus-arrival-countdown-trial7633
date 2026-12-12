@@ -3,12 +3,13 @@ from collections import Counter
 
 from ..codec import payload_hash
 from ..errors import ServiceError
-from . import decisions, gates, intake, releases
+from . import decisions, gates, intake, releases, rotation_plan
 
 MAX_PROBES = 20
 
 
 def configure(db):
+    rotation_plan.configure(db)
     db.execute("""
         CREATE TABLE IF NOT EXISTS launch_reviews (
             review_id TEXT PRIMARY KEY,
@@ -100,6 +101,15 @@ def assess(db, body):
     budget = intake.revision(body.get('max_impacts', 0), 'max_impacts')
     if budget > len(probes):
         raise ValueError('Impact budget cannot exceed the number of probes')
+    rotation_overrides = body.get('rotation')
+    if rotation_overrides is not None and not isinstance(rotation_overrides, dict):
+        raise ValueError('rotation must be a JSON object')
+    changes = intake.pending(db, draft)
+    planned = None
+    if rotation_overrides is not None or rotation_plan.rotation_rows(changes):
+        overrides = rotation_overrides if rotation_overrides is not None else {}
+        item_id, content_hash, plan_value = rotation_plan.plan_for(changes, overrides)
+        planned = (item_id, content_hash, plan_value)
     live = [decisions.evaluate(db, {'query': query}) for query in probes]
     manifest, candidate = simulate(db, draft, base, probes)
     effects = [transition(old, new) for old, new in zip(live, candidate, strict=True)]
@@ -113,6 +123,9 @@ def assess(db, body):
     db.executemany('INSERT INTO launch_checks VALUES (?,?,?,?,?,?)',
                    ((review, index, old.terms_hash, old.result_hash, new.result_hash, effect)
                     for index, (old, new, effect) in enumerate(zip(live, candidate, effects, strict=True))))
+    if planned is not None:
+        item_id, content_hash, plan_value = planned
+        rotation_plan.remember(db, review, draft, item_id, base, content_hash, plan_value)
     return inspect(db, {'review': review})
 
 
@@ -138,4 +151,10 @@ def activate(db, body):
     if published['manifest'] != record['manifest']:
         raise ServiceError(409, 'content_changed', 'Draft contents changed after comparison')
     db.execute('UPDATE launch_reviews SET committed=? WHERE review_id=?', (published['generation'], review))
+    rotation_plan.publish(db, review, published['generation'])
     return published
+
+
+def plan(db, body):
+    """Report the rotation plan recorded for a trial review number."""
+    return rotation_plan.lookup(db, body)

@@ -43,6 +43,7 @@ service/                    Python 服务包与运行入口
   application.py            SQLite 事务编排、回执去重与动作审计
   storage.py                SQLite WAL、建表事务与连接管理
   policy.py                 站群到站倒计时分流实验的领域校验和决策算法
+  rotation.py               晚高峰轮播安排：可行性、换乘收益与最不利暂停组合
   domain/                   持久化业务模块
     intake.py               记录入库、草稿及拒绝隔离
     releases.py             内容发布、撤销和单调回滚
@@ -50,6 +51,7 @@ service/                    Python 服务包与运行入口
     decisions.py            查询决定与代际约束回执
     observations.py         可用性统计、查询跟踪和跨代际核对
     preview.py              草稿试发布、查询影响对照与发布准入
+    rotation_plan.py        试发布编号下的轮播安排与暂停场景
     workflow.py             业务动作编排与接口注册
   maintenance.py            运维子命令与在线快照
   scenario.py               演示动作编排和结果核对
