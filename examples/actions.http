@@ -1,0 +1,304 @@
+@base = http://127.0.0.1:20511
+
+###
+
+GET {{base}}/health
+
+###
+
+POST {{base}}/v1/actions/stage-rows
+Content-Type: application/json
+
+{
+  "draft": "initial-source",
+  "base_generation": 0,
+  "rows": [
+    {
+      "id": "screen-v4",
+      "kind": "trial",
+      "cluster": "hills",
+      "lane": "eta",
+      "version": 4,
+      "stops": [
+        "hill-top",
+        "hill-bottom"
+      ],
+      "salt": "evening",
+      "from": 100,
+      "until": 2000,
+      "exposure": 8000,
+      "countdown": 4000,
+      "minimum": 3,
+      "ttl": 300,
+      "max_error": 60
+    },
+    {
+      "id": "run-j",
+      "kind": "arrival",
+      "cluster": "hills",
+      "lane": "eta",
+      "version": 4,
+      "run": "J",
+      "revision": 1,
+      "predicted": 795,
+      "observed": 800
+    },
+    {
+      "id": "run-k",
+      "kind": "arrival",
+      "cluster": "hills",
+      "lane": "eta",
+      "version": 4,
+      "run": "K",
+      "revision": 1,
+      "predicted": 899,
+      "observed": 881
+    },
+    {
+      "id": "run-l",
+      "kind": "arrival",
+      "cluster": "hills",
+      "lane": "eta",
+      "version": 4,
+      "run": "L",
+      "revision": 1,
+      "predicted": 840,
+      "observed": 960
+    },
+    {
+      "id": "fix-l",
+      "kind": "arrival",
+      "cluster": "hills",
+      "lane": "eta",
+      "version": 4,
+      "run": "L",
+      "revision": 2,
+      "predicted": 951,
+      "observed": 960
+    },
+    {
+      "id": "bad-lock",
+      "kind": "lock",
+      "cluster": "hills",
+      "lane": "eta",
+      "from": 900,
+      "until": 900,
+      "owner": "campaign"
+    }
+  ]
+}
+
+###
+
+POST {{base}}/v1/actions/inspect-draft
+Content-Type: application/json
+
+{
+  "draft": "initial-source"
+}
+
+###
+
+POST {{base}}/v1/actions/publish
+Content-Type: application/json
+
+{
+  "draft": "initial-source",
+  "expected_generation": 0
+}
+
+###
+
+POST {{base}}/v1/actions/assign-arrival-display
+Content-Type: application/json
+
+{
+  "query": {
+    "at": 1000,
+    "cluster": "hills",
+    "lane": "eta",
+    "stop": "hill-top"
+  },
+  "save_receipt": true
+}
+
+###
+
+POST {{base}}/v1/actions/exclude
+Content-Type: application/json
+
+{
+  "id": "fix-l",
+  "expected_epoch": 0,
+  "reason": "源记录核对期间暂停使用"
+}
+
+###
+
+POST {{base}}/v1/actions/assign-arrival-display
+Content-Type: application/json
+
+{
+  "query": {
+    "at": 1000,
+    "cluster": "hills",
+    "lane": "eta",
+    "stop": "hill-top"
+  }
+}
+
+###
+
+POST {{base}}/v1/actions/assign-arrival-display
+Content-Type: application/json
+
+{
+  "query": {
+    "at": 1000,
+    "cluster": "hills",
+    "lane": "eta",
+    "stop": "hill-top"
+  },
+  "expected_epoch": 0
+}
+
+###
+
+POST {{base}}/v1/actions/stage-rows
+Content-Type: application/json
+
+{
+  "draft": "withdraw-item",
+  "base_generation": 1,
+  "rows": [
+    {
+      "id": "fix-l",
+      "op": "withdraw"
+    }
+  ]
+}
+
+###
+
+POST {{base}}/v1/actions/publish
+Content-Type: application/json
+
+{
+  "draft": "withdraw-item",
+  "expected_generation": 1
+}
+
+###
+
+POST {{base}}/v1/actions/rollback
+Content-Type: application/json
+
+{
+  "expected_generation": 2,
+  "target_generation": 1
+}
+
+###
+
+POST {{base}}/v1/actions/assign-arrival-display
+Content-Type: application/json
+
+{
+  "query": {
+    "at": 1000,
+    "cluster": "hills",
+    "lane": "eta",
+    "stop": "hill-top"
+  }
+}
+
+###
+
+POST {{base}}/v1/actions/restore
+Content-Type: application/json
+
+{
+  "id": "fix-l",
+  "expected_epoch": 1,
+  "reason": "数据所有方复核确认可用"
+}
+
+###
+
+POST {{base}}/v1/actions/assign-arrival-display
+Content-Type: application/json
+
+{
+  "query": {
+    "at": 1000,
+    "cluster": "hills",
+    "lane": "eta",
+    "stop": "hill-top"
+  }
+}
+
+###
+
+POST {{base}}/v1/actions/coverage
+Content-Type: application/json
+
+{
+  "generation": 3,
+  "window": 20
+}
+
+###
+
+POST {{base}}/v1/actions/stage-rows
+Content-Type: application/json
+
+{
+  "draft": "pending-amendment",
+  "base_generation": 3,
+  "rows": [
+    {
+      "id": "fix-l",
+      "op": "withdraw"
+    }
+  ]
+}
+
+###
+
+POST {{base}}/v1/actions/trial-release
+Content-Type: application/json
+
+{
+  "draft": "pending-amendment",
+  "expected_generation": 3,
+  "review": "impact-review",
+  "expected_epoch": 2,
+  "queries": [
+    {
+      "at": 1000,
+      "cluster": "hills",
+      "lane": "eta",
+      "stop": "hill-top"
+    }
+  ]
+}
+
+###
+
+POST {{base}}/v1/actions/publish
+Content-Type: application/json
+
+{
+  "draft": "pending-amendment",
+  "expected_generation": 3,
+  "review": "impact-review"
+}
+
+###
+
+POST {{base}}/v1/actions/review-impact
+Content-Type: application/json
+
+{
+  "review": "impact-review"
+}

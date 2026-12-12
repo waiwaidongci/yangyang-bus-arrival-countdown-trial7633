@@ -1,0 +1,379 @@
+[
+  {
+    "action": "stage-rows",
+    "data": {
+      "draft": "initial-source",
+      "base_generation": 0,
+      "rows": [
+        {
+          "id": "screen-v4",
+          "kind": "trial",
+          "cluster": "hills",
+          "lane": "eta",
+          "version": 4,
+          "stops": [
+            "hill-top",
+            "hill-bottom"
+          ],
+          "salt": "evening",
+          "from": 100,
+          "until": 2000,
+          "exposure": 8000,
+          "countdown": 4000,
+          "minimum": 3,
+          "ttl": 300,
+          "max_error": 60
+        },
+        {
+          "id": "run-j",
+          "kind": "arrival",
+          "cluster": "hills",
+          "lane": "eta",
+          "version": 4,
+          "run": "J",
+          "revision": 1,
+          "predicted": 795,
+          "observed": 800
+        },
+        {
+          "id": "run-k",
+          "kind": "arrival",
+          "cluster": "hills",
+          "lane": "eta",
+          "version": 4,
+          "run": "K",
+          "revision": 1,
+          "predicted": 899,
+          "observed": 881
+        },
+        {
+          "id": "run-l",
+          "kind": "arrival",
+          "cluster": "hills",
+          "lane": "eta",
+          "version": 4,
+          "run": "L",
+          "revision": 1,
+          "predicted": 840,
+          "observed": 960
+        },
+        {
+          "id": "fix-l",
+          "kind": "arrival",
+          "cluster": "hills",
+          "lane": "eta",
+          "version": 4,
+          "run": "L",
+          "revision": 2,
+          "predicted": 951,
+          "observed": 960
+        },
+        {
+          "id": "bad-lock",
+          "kind": "lock",
+          "cluster": "hills",
+          "lane": "eta",
+          "from": 900,
+          "until": 900,
+          "owner": "campaign"
+        }
+      ]
+    },
+    "expect": {
+      "base_generation": 0
+    }
+  },
+  {
+    "action": "inspect-draft",
+    "data": {
+      "draft": "initial-source"
+    }
+  },
+  {
+    "action": "publish",
+    "data": {
+      "draft": "initial-source",
+      "expected_generation": 0
+    },
+    "expect": {
+      "generation": 1,
+      "item_count": 5
+    }
+  },
+  {
+    "action": "assign-arrival-display",
+    "data": {
+      "query": {
+        "at": 1000,
+        "cluster": "hills",
+        "lane": "eta",
+        "stop": "hill-top"
+      },
+      "save_receipt": true
+    },
+    "expect": {
+      "generation": 1,
+      "gate_epoch": 0,
+      "decision": {
+        "mode": "countdown",
+        "reason": "treatment",
+        "bucket": 117,
+        "version": 4,
+        "used": [
+          "screen-v4",
+          "run-j",
+          "fix-l",
+          "run-k"
+        ],
+        "runs": 3,
+        "p90_error_s": 18,
+        "p90_source": "run-k",
+        "median_error_s": 9,
+        "runs_over_limit": 0,
+        "next_expiry": 1101
+      }
+    }
+  },
+  {
+    "action": "exclude",
+    "data": {
+      "id": "fix-l",
+      "expected_epoch": 0,
+      "reason": "源记录核对期间暂停使用"
+    },
+    "expect": {
+      "epoch": 1,
+      "excluded": true
+    }
+  },
+  {
+    "action": "assign-arrival-display",
+    "data": {
+      "query": {
+        "at": 1000,
+        "cluster": "hills",
+        "lane": "eta",
+        "stop": "hill-top"
+      }
+    },
+    "expect": {
+      "generation": 1,
+      "gate_epoch": 1,
+      "decision": {
+        "used": [
+          "screen-v4",
+          "run-j",
+          "run-k",
+          "run-l"
+        ],
+        "mode": "timetable",
+        "reason": "error_circuit_open",
+        "bucket": 117,
+        "version": 4,
+        "runs": 3,
+        "p90_error_s": 120,
+        "p90_source": "run-l",
+        "median_error_s": 18,
+        "runs_over_limit": 1,
+        "next_expiry": 1101
+      }
+    }
+  },
+  {
+    "action": "assign-arrival-display",
+    "data": {
+      "query": {
+        "at": 1000,
+        "cluster": "hills",
+        "lane": "eta",
+        "stop": "hill-top"
+      },
+      "expected_epoch": 0
+    },
+    "error": 409
+  },
+  {
+    "action": "stage-rows",
+    "data": {
+      "draft": "withdraw-item",
+      "base_generation": 1,
+      "rows": [
+        {
+          "id": "fix-l",
+          "op": "withdraw"
+        }
+      ]
+    },
+    "expect": {
+      "base_generation": 1
+    }
+  },
+  {
+    "action": "publish",
+    "data": {
+      "draft": "withdraw-item",
+      "expected_generation": 1
+    },
+    "expect": {
+      "generation": 2,
+      "item_count": 4
+    }
+  },
+  {
+    "action": "rollback",
+    "data": {
+      "expected_generation": 2,
+      "target_generation": 1
+    },
+    "expect": {
+      "generation": 3,
+      "source_generation": 1
+    }
+  },
+  {
+    "action": "assign-arrival-display",
+    "data": {
+      "query": {
+        "at": 1000,
+        "cluster": "hills",
+        "lane": "eta",
+        "stop": "hill-top"
+      }
+    },
+    "expect": {
+      "generation": 3,
+      "gate_epoch": 1,
+      "decision": {
+        "used": [
+          "screen-v4",
+          "run-j",
+          "run-k",
+          "run-l"
+        ],
+        "mode": "timetable",
+        "reason": "error_circuit_open",
+        "bucket": 117,
+        "version": 4,
+        "runs": 3,
+        "p90_error_s": 120,
+        "p90_source": "run-l",
+        "median_error_s": 18,
+        "runs_over_limit": 1,
+        "next_expiry": 1101
+      }
+    }
+  },
+  {
+    "action": "restore",
+    "data": {
+      "id": "fix-l",
+      "expected_epoch": 1,
+      "reason": "数据所有方复核确认可用"
+    },
+    "expect": {
+      "epoch": 2,
+      "excluded": false
+    }
+  },
+  {
+    "action": "assign-arrival-display",
+    "data": {
+      "query": {
+        "at": 1000,
+        "cluster": "hills",
+        "lane": "eta",
+        "stop": "hill-top"
+      }
+    },
+    "expect": {
+      "generation": 3,
+      "gate_epoch": 2,
+      "decision": {
+        "mode": "countdown",
+        "reason": "treatment",
+        "bucket": 117,
+        "version": 4,
+        "used": [
+          "screen-v4",
+          "run-j",
+          "fix-l",
+          "run-k"
+        ],
+        "runs": 3,
+        "p90_error_s": 18,
+        "p90_source": "run-k",
+        "median_error_s": 9,
+        "runs_over_limit": 0,
+        "next_expiry": 1101
+      }
+    }
+  },
+  {
+    "action": "coverage",
+    "data": {
+      "generation": 3,
+      "window": 20
+    },
+    "expect": {
+      "current_generation": 3,
+      "current_gate_epoch": 2
+    }
+  },
+  {
+    "action": "stage-rows",
+    "data": {
+      "draft": "pending-amendment",
+      "base_generation": 3,
+      "rows": [
+        {
+          "id": "fix-l",
+          "op": "withdraw"
+        }
+      ]
+    },
+    "expect": {
+      "base_generation": 3
+    }
+  },
+  {
+    "action": "trial-release",
+    "data": {
+      "draft": "pending-amendment",
+      "expected_generation": 3,
+      "review": "impact-review",
+      "expected_epoch": 2,
+      "queries": [
+        {
+          "at": 1000,
+          "cluster": "hills",
+          "lane": "eta",
+          "stop": "hill-top"
+        }
+      ]
+    },
+    "expect": {
+      "impacts": 1,
+      "permitted": false,
+      "losses": 0
+    }
+  },
+  {
+    "action": "publish",
+    "data": {
+      "draft": "pending-amendment",
+      "expected_generation": 3,
+      "review": "impact-review"
+    },
+    "error": 409
+  },
+  {
+    "action": "review-impact",
+    "data": {
+      "review": "impact-review"
+    },
+    "expect": {
+      "committed": null,
+      "permitted": false
+    }
+  }
+]

@@ -1,0 +1,77 @@
+{
+  "seed": "starter-data",
+  "rows": [
+    {
+      "id": "screen-v4",
+      "kind": "trial",
+      "cluster": "hills",
+      "lane": "eta",
+      "version": 4,
+      "stops": [
+        "hill-top",
+        "hill-bottom"
+      ],
+      "salt": "evening",
+      "from": 100,
+      "until": 2000,
+      "exposure": 8000,
+      "countdown": 4000,
+      "minimum": 3,
+      "ttl": 300,
+      "max_error": 60
+    },
+    {
+      "id": "run-j",
+      "kind": "arrival",
+      "cluster": "hills",
+      "lane": "eta",
+      "version": 4,
+      "run": "J",
+      "revision": 1,
+      "predicted": 795,
+      "observed": 800
+    },
+    {
+      "id": "run-k",
+      "kind": "arrival",
+      "cluster": "hills",
+      "lane": "eta",
+      "version": 4,
+      "run": "K",
+      "revision": 1,
+      "predicted": 899,
+      "observed": 881
+    },
+    {
+      "id": "run-l",
+      "kind": "arrival",
+      "cluster": "hills",
+      "lane": "eta",
+      "version": 4,
+      "run": "L",
+      "revision": 1,
+      "predicted": 840,
+      "observed": 960
+    },
+    {
+      "id": "fix-l",
+      "kind": "arrival",
+      "cluster": "hills",
+      "lane": "eta",
+      "version": 4,
+      "run": "L",
+      "revision": 2,
+      "predicted": 951,
+      "observed": 960
+    },
+    {
+      "id": "bad-lock",
+      "kind": "lock",
+      "cluster": "hills",
+      "lane": "eta",
+      "from": 900,
+      "until": 900,
+      "owner": "campaign"
+    }
+  ]
+}
